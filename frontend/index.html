@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Query Analyzer & Optimizer</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1><i class="fas fa-database"></i> Database Query Analyzer & Optimizer</h1>
+                <p class="subtitle">Optimize your PostgreSQL queries with AI-powered suggestions</p>
+            </div>
+            <div class="health-status" id="healthStatus">
+                <i class="fas fa-circle"></i> <span>Checking connection...</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Query Input Section -->
+            <section class="query-input-section">
+                <div class="section-header">
+                    <h2><i class="fas fa-code"></i> SQL Query</h2>
+                    <div class="action-buttons">
+                        <button class="btn btn-secondary" id="formatBtn">
+                            <i class="fas fa-align-left"></i> Format
+                        </button>
+                        <button class="btn btn-secondary" id="clearBtn">
+                            <i class="fas fa-trash"></i> Clear
+                        </button>
+                        <button class="btn btn-primary" id="analyzeBtn">
+                            <i class="fas fa-search"></i> Analyze Query
+                        </button>
+                    </div>
+                </div>
+
+                <div class="query-input-wrapper">
+                    <textarea
+                        id="queryInput"
+                        class="query-textarea"
+                        placeholder="Paste your SQL query here...
+
+Example:
+SELECT * FROM users
+WHERE email = 'test@example.com'
+ORDER BY created_at DESC;"
+                    ></textarea>
+                </div>
+
+                <div class="example-queries">
+                    <span class="example-label">Quick Examples:</span>
+                    <button class="example-btn" data-query="SELECT * FROM users WHERE email = 'test@example.com'">
+                        Basic SELECT
+                    </button>
+                    <button class="example-btn" data-query="SELECT u.id, u.name, COUNT(o.id) FROM users u LEFT JOIN orders o ON u.id = o.user_id GROUP BY u.id, u.name">
+                        JOIN with Aggregation
+                    </button>
+                    <button class="example-btn" data-query="SELECT * FROM products WHERE LOWER(name) LIKE '%phone%' OR category_id = '5'">
+                        Complex WHERE
+                    </button>
+                </div>
+
+                <div class="mode-help">
+                    <details>
+                        <summary><i class="fas fa-question-circle"></i> How to use the two modes</summary>
+                        <div class="mode-help-content">
+                            <div class="mode-help-item">
+                                <h4><i class="fas fa-file-code"></i> Sample Query Mode (Default)</h4>
+                                <p>Just paste your SQL query and click "Analyze Query". You'll get static analysis with optimization suggestions based on query patterns, even without a database connection.</p>
+                                <code>SELECT * FROM users WHERE id = '123'</code>
+                            </div>
+                            <div class="mode-help-item">
+                                <h4><i class="fas fa-database"></i> EXPLAIN ANALYZE Mode</h4>
+                                <p>Type <strong>EXPLAIN ANALYZE</strong> before your query. This connects to your database, runs the query, analyzes the execution plan, and provides comprehensive suggestions including:</p>
+                                <ul>
+                                    <li>Sequential scan detection</li>
+                                    <li>Missing index recommendations based on actual query plan</li>
+                                    <li>Join performance analysis</li>
+                                    <li>Row estimation accuracy</li>
+                                    <li>Expensive sort operations</li>
+                                    <li>Index usage patterns</li>
+                                </ul>
+                                <code>EXPLAIN ANALYZE SELECT * FROM users WHERE id = 123</code>
+                                <div class="note"><i class="fas fa-info-circle"></i> <strong>Note:</strong> Requires database connection (set DATABASE_URL in .env)</div>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </section>
+
+            <!-- Loading State -->
+            <div id="loadingState" class="loading-state" style="display: none;">
+                <div class="spinner"></div>
+                <p>Analyzing your query...</p>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultsSection" style="display: none;">
+                <!-- Query Info -->
+                <section class="query-info-section">
+                    <h2><i class="fas fa-info-circle"></i> Query Information</h2>
+                    <div class="info-grid">
+                        <div class="info-card">
+                            <div class="info-label">Query Type</div>
+                            <div class="info-value" id="queryType">-</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-label">Tables</div>
+                            <div class="info-value" id="queryTables">-</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-label">Complexity Score</div>
+                            <div class="info-value">
+                                <span id="complexityScore">-</span>
+                                <div class="complexity-bar">
+                                    <div class="complexity-bar-fill" id="complexityBarFill"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-label">Suggestions</div>
+                            <div class="info-value" id="suggestionCount">-</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Table Statistics (when DB connected) -->
+                <section id="tableStatsContainer" class="table-stats-section" style="display: none;">
+                    <h2><i class="fas fa-database"></i> Table Statistics</h2>
+                    <div id="tableStatsContent" class="table-stats-content">
+                        <!-- Table stats will be populated here -->
+                    </div>
+                </section>
+
+                <!-- Optimization Suggestions -->
+                <section class="suggestions-section">
+                    <h2><i class="fas fa-lightbulb"></i> Optimization Suggestions</h2>
+                    <div id="suggestionsList" class="suggestions-list">
+                        <!-- Suggestions will be populated here -->
+                    </div>
+                </section>
+
+                <!-- Formatted & Optimized Queries -->
+                <section class="queries-comparison">
+                    <div class="query-box">
+                        <h3><i class="fas fa-file-code"></i> Original Query (Formatted)</h3>
+                        <pre><code id="formattedQuery"></code></pre>
+                        <button class="btn btn-small" onclick="copyToClipboard('formattedQuery')">
+                            <i class="fas fa-copy"></i> Copy
+                        </button>
+                    </div>
+                    <div class="query-box">
+                        <h3><i class="fas fa-magic"></i> Suggested Optimizations</h3>
+                        <pre><code id="optimizedQuery"></code></pre>
+                        <button class="btn btn-small" onclick="copyToClipboard('optimizedQuery')">
+                            <i class="fas fa-copy"></i> Copy
+                        </button>
+                    </div>
+                </section>
+
+                <!-- EXPLAIN Analysis -->
+                <section class="explain-section">
+                    <div class="section-header">
+                        <h2><i class="fas fa-chart-line"></i> EXPLAIN Analysis</h2>
+                        <button class="btn btn-primary" id="explainBtn">
+                            <i class="fas fa-play"></i> Run EXPLAIN
+                        </button>
+                    </div>
+                    <div id="explainResults" class="explain-results" style="display: none;">
+                        <div class="explain-metrics">
+                            <div class="metric-card">
+                                <div class="metric-label">Total Cost</div>
+                                <div class="metric-value" id="totalCost">-</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-label">Startup Cost</div>
+                                <div class="metric-value" id="startupCost">-</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-label">Estimated Rows</div>
+                                <div class="metric-value" id="estimatedRows">-</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-label">Execution Time</div>
+                                <div class="metric-value" id="executionTime">-</div>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="costChart"></canvas>
+                        </div>
+                        <div class="explain-tree" id="explainTree">
+                            <!-- Plan tree will be rendered here -->
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Error Display -->
+            <div id="errorDisplay" class="error-display" style="display: none;">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span id="errorMessage"></span>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Built by <a href="https://github.com/satya-uppada" target="_blank">Satyanarayana Uppada</a> |
+               Technical Support Engineer @ Salesforce/Heroku</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
